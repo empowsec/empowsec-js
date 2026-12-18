@@ -1,0 +1,21 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+*.tgz
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+*.local.json
+.npmrc
+
+# Logs
+npm-debug.log*
+
+# Editors and OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

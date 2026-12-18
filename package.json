@@ -1,0 +1,80 @@
+{
+  "name": "@empowsec/api",
+  "version": "0.1.0",
+  "description": "TypeScript client for the EmpowSec Partner API and Company API (security awareness training, phishing simulation and mail security reporting).",
+  "keywords": [
+    "empowsec",
+    "security-awareness",
+    "phishing-simulation",
+    "api-client",
+    "openapi",
+    "typescript"
+  ],
+  "license": "MIT",
+  "author": "EmpowSec Corporation <support@empowsec.com> (https://empowsec.com)",
+  "homepage": "https://github.com/empowsec/empowsec-js#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/empowsec/empowsec-js.git"
+  },
+  "bugs": {
+    "url": "https://github.com/empowsec/empowsec-js/issues",
+    "email": "support@empowsec.com"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/cjs/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "generate": "openapi-typescript spec/empowsec-api.yaml --default-non-nullable=false --output src/generated/schema.ts && node scripts/generate-operations.mjs",
+    "spec:update": "node scripts/update-spec.mjs",
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:runtime": "node --test test-runtime/smoke.test.mjs test-runtime/smoke.test.cjs",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build && npm run test:runtime",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.8",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "openapi-typescript": "^7.13.0",
+    "prettier": "^3.10.3",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
+  }
+}
