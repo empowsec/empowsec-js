@@ -60,10 +60,21 @@ export const operationInfo = {
   companyListGovernanceEvidence: { method: 'GET', path: '/api/v1/company/governance/evidence', api: 'company', authenticated: true },
   companyListCompliancePacks: { method: 'GET', path: '/api/v1/company/governance/compliance-packs', api: 'company', authenticated: true },
   companyGetControlEvidence: { method: 'GET', path: '/api/v1/company/governance/compliance-controls/{control}/evidence', api: 'company', authenticated: true },
+  companyListSiemConnectors: { method: 'GET', path: '/api/v1/company/governance/siem-connectors', api: 'company', authenticated: true },
+  companyCreateSiemConnector: { method: 'POST', path: '/api/v1/company/governance/siem-connectors', api: 'company', authenticated: true },
   companySiemHealth: { method: 'GET', path: '/api/v1/company/governance/siem-connectors/health', api: 'company', authenticated: true },
+  companyGetSiemConnector: { method: 'GET', path: '/api/v1/company/governance/siem-connectors/{connector}', api: 'company', authenticated: true },
+  companyDeleteSiemConnector: { method: 'DELETE', path: '/api/v1/company/governance/siem-connectors/{connector}', api: 'company', authenticated: true },
+  companyUpdateSiemConnector: { method: 'PATCH', path: '/api/v1/company/governance/siem-connectors/{connector}', api: 'company', authenticated: true },
+  companyPauseSiemConnector: { method: 'POST', path: '/api/v1/company/governance/siem-connectors/{connector}/pause', api: 'company', authenticated: true },
+  companyResumeSiemConnector: { method: 'POST', path: '/api/v1/company/governance/siem-connectors/{connector}/resume', api: 'company', authenticated: true },
+  companyListSiemDeliveries: { method: 'GET', path: '/api/v1/company/governance/siem-connectors/{connector}/deliveries', api: 'company', authenticated: true },
+  companyRetrySiemDeliveries: { method: 'POST', path: '/api/v1/company/governance/siem-connectors/{connector}/deliveries/retry', api: 'company', authenticated: true },
+  companyRetrySiemDelivery: { method: 'POST', path: '/api/v1/company/governance/siem-connectors/{connector}/deliveries/{delivery}/retry', api: 'company', authenticated: true },
   companyTestSiemConnector: { method: 'POST', path: '/api/v1/company/governance/siem-connectors/{connector}/test', api: 'company', authenticated: true },
   companyListEvidenceExports: { method: 'GET', path: '/api/v1/company/governance/evidence-exports', api: 'company', authenticated: true },
   companyCreateEvidenceExport: { method: 'POST', path: '/api/v1/company/governance/evidence-exports', api: 'company', authenticated: true },
+  companyDownloadEvidenceExport: { method: 'GET', path: '/api/v1/company/governance/evidence-exports/{export}/download', api: 'company', authenticated: true },
 } as const satisfies Record<string, OperationInfo>;
 
 export type OperationId = keyof typeof operationInfo;

@@ -2,9 +2,16 @@
 // Runtime smoke test of the CommonJS build (dist/cjs) on every supported Node version.
 // Needs `npm run build` first; uses only Node built-ins.
 const assert = require('node:assert/strict');
+const { Buffer } = require('node:buffer');
 const { after, before, test } = require('node:test');
-const { PartnerClient, RateLimitError, EmpowSecConfigError } = require('@empowsec/api');
-const { start } = require('./server.cjs');
+const {
+  CompanyClient,
+  PartnerClient,
+  RateLimitError,
+  EmpowSecConfigError,
+  sha256Hex,
+} = require('@empowsec/api');
+const { start, exportFile, exportChecksum } = require('./server.cjs');
 
 let api;
 
@@ -37,4 +44,12 @@ test('configuration errors are thrown early', () => {
     () => new PartnerClient({ apiKey: 'rsk_x', baseUrl: 'http://example.com', env: false }),
     EmpowSecConfigError,
   );
+});
+
+test('evidence export download and sha256Hex work from the CommonJS build', async () => {
+  const client = new CompanyClient({ apiKey: 'csk_smoke_key', baseUrl: api.baseUrl, env: false });
+  const file = await client.governance.evidenceExports.download(16);
+  assert.ok(Buffer.from(file.content).equals(exportFile));
+  assert.equal(await file.verify(), true);
+  assert.equal(await sha256Hex(new Uint8Array(exportFile)), exportChecksum);
 });

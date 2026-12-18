@@ -1,6 +1,15 @@
 'use strict';
 // A tiny local stand-in for the EmpowSec API, used by the runtime smoke tests (no dependencies).
 const http = require('node:http');
+const { Buffer } = require('node:buffer');
+const { createHash } = require('node:crypto');
+
+// An evidence export file with CRLF line ends and non-ASCII text: the client must keep every byte.
+const exportFile = Buffer.from(
+  '{"schema_version":"2026-05-19",\r\n"company":{"id":42,"name":"Exampl\u00e9 Corp"},"events":[]}\n',
+  'utf8',
+);
+const exportChecksum = createHash('sha256').update(exportFile).digest('hex');
 
 function start() {
   const requests = [];
@@ -54,6 +63,25 @@ function start() {
           meta: { current_page: page, last_page: 2, per_page: 100, total: 2 },
         });
       }
+      if (
+        req.method === 'GET' &&
+        url.pathname === '/api/v1/company/governance/evidence-exports/16/download'
+      ) {
+        res.writeHead(200, {
+          'Content-Type': 'application/json',
+          'Content-Disposition': 'attachment; filename=empowsec-evidence-export-16-2026-11-30.json',
+          'X-EmpowSec-Checksum-SHA256': exportChecksum,
+          'Cache-Control': 'no-store, private',
+        });
+        return res.end(exportFile);
+      }
+      if (
+        req.method === 'GET' &&
+        url.pathname === '/api/v1/company/governance/evidence-exports/17/download'
+      ) {
+        const message = 'This evidence export has expired. Create a new export.';
+        return send(410, { message, error: { code: 'EXPORT_EXPIRED', message } });
+      }
       if (req.method === 'GET' && url.pathname === '/api/v1/company/users') {
         return send(200, {
           data: [{ id: 42, name: 'Jane Example', email: 'jane@example.com' }],
@@ -75,4 +103,4 @@ function start() {
   });
 }
 
-module.exports = { start };
+module.exports = { start, exportFile, exportChecksum };

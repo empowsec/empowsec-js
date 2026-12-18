@@ -22,15 +22,15 @@ export type OperationBody<K extends OperationId> = operations[K] extends {
     : never
   : never;
 
-type SuccessStatus = 200 | 201 | 202;
+type SuccessStatus = 200 | 201 | 202 | 204;
 
-/** The JSON body of an operation's success response. */
+/** The JSON body of an operation's success response (`undefined` for a response without a body). */
 export type OperationResponse<K extends OperationId> = {
   [S in SuccessStatus & keyof operations[K]['responses']]: operations[K]['responses'][S] extends {
     content: { 'application/json': infer J };
   }
     ? J
-    : never;
+    : undefined;
 }[SuccessStatus & keyof operations[K]['responses']];
 
 /** Options accepted by every method, applied to that one request. */

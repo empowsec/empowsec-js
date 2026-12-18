@@ -1,3 +1,67 @@
+/**
+ * Machine-readable `error.code` values of the Partner and Company APIs (`EmpowSecApiError.code`).
+ * The API may add codes; compare with these constants instead of matching messages.
+ */
+export const ErrorCode = {
+  // Any endpoint
+  Unauthorized: 'UNAUTHORIZED',
+  Forbidden: 'FORBIDDEN',
+  AccountSuspended: 'ACCOUNT_SUSPENDED',
+  ApiNotIncluded: 'API_NOT_INCLUDED',
+  NotFound: 'NOT_FOUND',
+  ValidationError: 'VALIDATION_ERROR',
+  TooManyRequests: 'TOO_MANY_REQUESTS',
+  // Companies and seats (Partner API)
+  CompanyLimitReached: 'COMPANY_LIMIT_REACHED',
+  HasActiveUsers: 'HAS_ACTIVE_USERS',
+  InsufficientSeats: 'INSUFFICIENT_SEATS',
+  SuspensionNotReseller: 'SUSPENSION_NOT_RESELLER',
+  // Users
+  AdminProtected: 'ADMIN_PROTECTED',
+  AlreadyMember: 'ALREADY_MEMBER',
+  AddressOnOtherOrganizationDomain: 'ADDRESS_ON_OTHER_ORGANIZATION_DOMAIN',
+  EmailAlreadyExists: 'EMAIL_ALREADY_EXISTS',
+  EmailDomainNotOwned: 'EMAIL_DOMAIN_NOT_OWNED',
+  EmployeeEmailLocked: 'EMPLOYEE_EMAIL_LOCKED',
+  GlobalFieldsLocked: 'GLOBAL_FIELDS_LOCKED',
+  InvitationSent: 'INVITATION_SENT',
+  LastAdmin: 'LAST_ADMIN',
+  MailboxSyncFailed: 'MAILBOX_SYNC_FAILED',
+  ManagementRoleScopeRequired: 'MANAGEMENT_ROLE_SCOPE_REQUIRED',
+  PartnerTeamAccount: 'PARTNER_TEAM_ACCOUNT',
+  ReservedAddress: 'RESERVED_ADDRESS',
+  SeatLimitReached: 'SEAT_LIMIT_REACHED',
+  SsoDomainClaimed: 'SSO_DOMAIN_CLAIMED',
+  UserAboveOwn: 'USER_ABOVE_OWN',
+  // Dead accounts (Partner API)
+  DeadAccountActionUnavailable: 'DEAD_ACCOUNT_ACTION_UNAVAILABLE',
+  DeadAccountRemovalBlocked: 'DEAD_ACCOUNT_REMOVAL_BLOCKED',
+  // Governance (Company API)
+  SiemConnectorLimitReached: 'SIEM_CONNECTOR_LIMIT_REACHED',
+  ExportNotReady: 'EXPORT_NOT_READY',
+  ExportExpired: 'EXPORT_EXPIRED',
+  ExportFileUnavailable: 'EXPORT_FILE_UNAVAILABLE',
+} as const;
+
+/** One of the known API error codes. */
+export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
+
+/**
+ * `error_code` of a SIEM connector test result (`siemConnectors.test()`); `null` when the test
+ * passed. These are part of the 200 response, not thrown errors.
+ */
+export const SiemTestErrorCode = {
+  /** EmpowSec refused to send (address missing, not public HTTPS, private, or type not delivered). */
+  NotSent: 'NOT_SENT',
+  /** The endpoint could not be reached. */
+  NoResponse: 'NO_RESPONSE',
+  /** The endpoint answered outside 2xx; `status` is its HTTP status. */
+  HttpError: 'HTTP_ERROR',
+} as const;
+
+/** One of the SIEM connector test error codes. */
+export type SiemTestErrorCode = (typeof SiemTestErrorCode)[keyof typeof SiemTestErrorCode];
+
 /** Base class of every error thrown by this package. */
 export class EmpowSecError extends Error {
   constructor(message: string, options?: { cause?: unknown }) {
@@ -86,8 +150,11 @@ export class PermissionDeniedError extends EmpowSecApiError {}
 /** 404: the resource does not exist or does not belong to your account. */
 export class NotFoundError extends EmpowSecApiError {}
 
-/** 409 Conflict. */
+/** 409 Conflict, for example `EXPORT_NOT_READY` when an evidence export cannot be downloaded yet. */
 export class ConflictError extends EmpowSecApiError {}
+
+/** 410 Gone: `EXPORT_EXPIRED` or `EXPORT_FILE_UNAVAILABLE` (create a new evidence export). */
+export class GoneError extends EmpowSecApiError {}
 
 /**
  * 422: validation failed (`VALIDATION_ERROR`, see `fieldErrors`) or a business rule refused the
@@ -117,6 +184,7 @@ const defaultCodes: Record<number, string> = {
   403: 'FORBIDDEN',
   404: 'NOT_FOUND',
   409: 'CONFLICT',
+  410: 'GONE',
   422: 'VALIDATION_ERROR',
   429: 'TOO_MANY_REQUESTS',
 };
@@ -233,6 +301,8 @@ export function createApiError(params: {
       return new NotFoundError(init);
     case status === 409:
       return new ConflictError(init);
+    case status === 410:
+      return new GoneError(init);
     case status === 422:
       return new UnprocessableEntityError(init);
     case status === 429:

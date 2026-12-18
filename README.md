@@ -54,8 +54,9 @@ scopes it needs. API access must be part of your plan (otherwise every request a
   `users:read`, `users:write`, `users:delete`, `reports:read`, `*` (all).
 - **Company API scopes:** `users:read`, `users:write`, `users:assign_management_roles`, `users:delete`,
   `training:read`, `phishing:read`, `reports:read`, `governance:read`, `governance:write`,
-  `mail_security.governance:read`, `mail_security.governance:write`, `*` (all except
-  `users:assign_management_roles`, which must be selected by name).
+  `governance.siem:write` (manage SIEM connectors), `mail_security.governance:read`,
+  `mail_security.governance:write`, `*` (all except `users:assign_management_roles`, which must be selected by
+  name).
 
 The scope each method needs is listed in the [operation table](#operations). Details:
 [Partner API authentication](https://www.empowsec.com/docs/authentication),
@@ -142,6 +143,67 @@ const { data: risk } = await client.reports.riskScores();
 const { data: user } = await client.users.get(42, { include_summary: true });
 ```
 
+### Governance: SIEM connectors and evidence exports
+
+Needs mail security on the company. Managing connectors needs `governance.siem:write`; downloading exports
+`governance:read`.
+
+```ts
+import { CompanyClient, SiemTestErrorCode } from '@empowsec/api';
+import { writeFile } from 'node:fs/promises';
+
+const client = new CompanyClient();
+const siem = client.governance.siemConnectors;
+
+// Send warning and critical evidence events to Splunk
+const { data: connector } = await siem.create({
+  name: 'Splunk production',
+  type: 'splunk_hec',
+  endpoint_url: 'https://splunk.example.com:8088/services/collector/event',
+  token: process.env.SPLUNK_HEC_TOKEN, // write-only: never returned
+  filters: { severities: ['warning', 'critical'] },
+});
+
+// Send one real test event and read the endpoint's answer (HTTP 200 whatever the endpoint said)
+const { data: test } = await siem.test(connector.id);
+if (!test.ok) {
+  console.error(test.error_code === SiemTestErrorCode.HttpError ? `HTTP ${test.status}` : test.error);
+}
+
+// Maintenance window on the SIEM side: pause, then resume (waiting events are kept and sent on resume)
+await siem.pause(connector.id);
+await siem.resume(connector.id);
+
+// Re-send what failed
+const { data: failed } = await siem.deliveries(connector.id, { status: 'dead_letter' });
+if (failed.length > 0) await siem.retryDeliveries(connector.id);
+
+// A new address needs the full URL and the token again (otherwise 422)
+await siem.update(connector.id, {
+  endpoint_url: 'https://splunk-eu.example.com:8088/services/collector/event',
+  token: process.env.SPLUNK_HEC_TOKEN,
+});
+
+// Evidence export for auditors: create, download, verify the SHA-256 checksum, save
+const { data: created } = await client.governance.evidenceExports.create({
+  from: '2026-11-01',
+  to: '2026-11-30',
+});
+const file = await client.governance.evidenceExports.download(created.id);
+if (!(await file.verify())) throw new Error('Checksum mismatch: do not use this file.');
+await writeFile(file.filename, file.content);
+```
+
+Responses never contain connector secrets or the full endpoint address: `endpoint_url` shows only
+`scheme://host[:port]` (followed by `/...` when the saved address has more), and `credentials` only says
+whether a token or signing secret is set. `from` and `to` of evidence lists and exports take a date
+(`YYYY-MM-DD`) or an ISO 8601 date and time; a date alone as `to` includes that whole day (UTC).
+
+`download()` returns `{ content, filename, checksumSha256, verify() }`: `content` is the file exactly as sent
+(a `Uint8Array`), and `verify()` compares its SHA-256 with the `X-EmpowSec-Checksum-SHA256` header (the
+`checksum_sha256` of the export list). `sha256Hex(bytes)` is exported to check files you saved earlier. Both
+work in Node.js 18+ and browsers without `node:crypto`.
+
 Requests and responses are typed from the OpenAPI description. Named types of every schema are exported:
 
 ```ts
@@ -222,21 +284,27 @@ requests.
 
 Every error extends `EmpowSecError`. API answers become an `EmpowSecApiError` subclass:
 
-| Class                      | Status | Typical `code`                                                                                            |
-| -------------------------- | ------ | --------------------------------------------------------------------------------------------------------- |
-| `BadRequestError`          | 400    |                                                                                                           |
-| `AuthenticationError`      | 401    | `UNAUTHORIZED`, `invalid_client` (token endpoint)                                                         |
-| `PermissionDeniedError`    | 403    | `FORBIDDEN`, `API_NOT_INCLUDED`, `ACCOUNT_SUSPENDED`                                                      |
-| `NotFoundError`            | 404    | `NOT_FOUND`                                                                                               |
-| `ConflictError`            | 409    |                                                                                                           |
-| `UnprocessableEntityError` | 422    | `VALIDATION_ERROR`, `INSUFFICIENT_SEATS`, `SEAT_LIMIT_REACHED`, `INVITATION_SENT`, `ADMIN_PROTECTED`, ... |
-| `RateLimitError`           | 429    | `TOO_MANY_REQUESTS`                                                                                       |
-| `InternalServerError`      | 5xx    | `SERVER_ERROR`                                                                                            |
+| Class                      | Status | Typical `code`                                                                                  |
+| -------------------------- | ------ | ----------------------------------------------------------------------------------------------- |
+| `BadRequestError`          | 400    |                                                                                                 |
+| `AuthenticationError`      | 401    | `UNAUTHORIZED`, `invalid_client` (token endpoint)                                               |
+| `PermissionDeniedError`    | 403    | `FORBIDDEN`, `API_NOT_INCLUDED`, `ACCOUNT_SUSPENDED`                                            |
+| `NotFoundError`            | 404    | `NOT_FOUND`                                                                                     |
+| `ConflictError`            | 409    | `EXPORT_NOT_READY`                                                                              |
+| `GoneError`                | 410    | `EXPORT_EXPIRED`, `EXPORT_FILE_UNAVAILABLE`                                                     |
+| `UnprocessableEntityError` | 422    | `VALIDATION_ERROR`, `SEAT_LIMIT_REACHED`, `ALREADY_MEMBER`, `SIEM_CONNECTOR_LIMIT_REACHED`, ... |
+| `RateLimitError`           | 429    | `TOO_MANY_REQUESTS`                                                                             |
+| `InternalServerError`      | 5xx    | `SERVER_ERROR`                                                                                  |
 
 Properties: `status`, `code`, `apiMessage` (the server's message), `details` (`error.details`), `fieldErrors`
 (invalid fields of a validation error, in both APIs), `body` (the parsed response), `headers`, `method` and
 `path`. Other errors: `EmpowSecConfigError` (bad options, missing credentials), `EmpowSecConnectionError`
 (network) and `EmpowSecTimeoutError`. An aborted request rejects with your `AbortSignal`'s reason.
+
+`ErrorCode` has a constant for every code the API documents (`ErrorCode.AlreadyMember`,
+`ErrorCode.EmailAlreadyExists`, `ErrorCode.SiemConnectorLimitReached`, `ErrorCode.ExportExpired`, ...).
+`SiemTestErrorCode` has the `error_code` values of a SIEM connector test result (`NOT_SENT`, `NO_RESPONSE`,
+`HTTP_ERROR`), which are part of a 200 response, not thrown.
 
 ```ts
 import { UnprocessableEntityError, PermissionDeniedError } from '@empowsec/api';
@@ -268,7 +336,15 @@ Error codes: https://www.empowsec.com/docs/errors
 - **403 `FORBIDDEN` "Missing required scope: ..."**: give the credential that scope (see the
   [operation table](#operations)). `*` does not include `users:assign_management_roles`.
 - **403 `API_NOT_INCLUDED`**: API access is not part of the plan, or it is turned off for the account.
-- **403 on governance endpoints**: the company does not have mail security.
+- **403 on governance endpoints**: the company does not have mail security, or the credential lacks
+  `governance.siem:write` (managing SIEM connectors) or `governance:read`/`governance:write`.
+- **409 `EXPORT_NOT_READY` / 410 `EXPORT_EXPIRED` or `EXPORT_FILE_UNAVAILABLE`** on an evidence export
+  download: the export is pending or failed, or past `expires_at`. Create a new export.
+- **422 on a SIEM connector change of `endpoint_url`**: send the saved `token` (or `authorization_header`)
+  again with the new address. **422 `SIEM_CONNECTOR_LIMIT_REACHED`**: 10 connectors at most; delete one first.
+- **SIEM connector test with `ok: false`**: `error_code` `NOT_SENT` (the address is not public HTTPS),
+  `NO_RESPONSE` (not reachable from the internet) or `HTTP_ERROR` (see `status` and `body`, often a wrong
+  token). Up to 5 tests per connector a minute.
 - **429 `TOO_MANY_REQUESTS`**: more than 60 requests a minute for this credential. The client waits and
   retries; if it still fails, spread the work over time or lower concurrency.
 - **`EmpowSecConfigError`**: missing credentials, both or neither of `clientId`/`clientSecret`, a key of the
@@ -278,7 +354,8 @@ Error codes: https://www.empowsec.com/docs/errors
 ## Operations
 
 Every operation of the OpenAPI description, its method in this package and the scope it needs (one of the
-listed scopes is enough). Paths are relative to `/api/v1`.
+listed scopes is enough; `mail_security.governance:read` and `:write` work wherever `governance:read` and
+`:write` do). Paths are relative to `/api/v1`.
 
 ### Partner API
 
@@ -316,30 +393,41 @@ listed scopes is enough). Paths are relative to `/api/v1`.
 
 ### Company API
 
-| Method                                               | HTTP                                                             | Scope                                                  | Operation                       |
-| ---------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------- |
-| `client.oauth.issueToken()`                          | `POST /company/oauth/token`                                      | none (OAuth credentials)                               | `companyIssueToken`             |
-| `client.users.list(query?)`                          | `GET /company/users`                                             | `users:read`                                           | `companyListUsers`              |
-| `client.users.create(body)`                          | `POST /company/users`                                            | `users:write`                                          | `companyCreateUser`             |
-| `client.users.bulkCreate(body)`                      | `POST /company/users/bulk`                                       | `users:write`                                          | `companyBulkCreateUsers`        |
-| `client.users.get(userId, query?)`                   | `GET /company/users/{user}`                                      | `users:read`                                           | `companyGetUser`                |
-| `client.users.update(userId, body)`                  | `PUT /company/users/{user}`                                      | `users:write`                                          | `companyUpdateUser`             |
-| `client.users.delete(userId)`                        | `DELETE /company/users/{user}`                                   | `users:delete`                                         | `companyRemoveUser`             |
-| `client.users.training(userId)`                      | `GET /company/users/{user}/training`                             | `training:read` or `users:read`                        | `companyGetUserTraining`        |
-| `client.reports.training(query?)`                    | `GET /company/reports/training`                                  | `reports:read` or `training:read`                      | `companyTrainingReport`         |
-| `client.users.phishing(userId)`                      | `GET /company/users/{user}/phishing`                             | `phishing:read` or `users:read`                        | `companyGetUserPhishing`        |
-| `client.reports.phishing(query?)`                    | `GET /company/reports/phishing`                                  | `phishing:read` or `reports:read`                      | `companyPhishingReport`         |
-| `client.reports.sms(query?)`                         | `GET /company/reports/phishing-sms`                              | `phishing:read` or `reports:read`                      | `companySmsReport`              |
-| `client.reports.voice(query?)`                       | `GET /company/reports/phishing-voice`                            | `phishing:read` or `reports:read`                      | `companyVoiceReport`            |
-| `client.reports.riskScores()`                        | `GET /company/reports/risk-scores`                               | `phishing:read` or `reports:read`                      | `companyRiskScores`             |
-| `client.reports.governance(query?)`                  | `GET /company/reports/governance`                                | `mail_security.governance:read` or `reports:read`      | `companyGovernanceReport`       |
-| `client.governance.evidence(query?)`                 | `GET /company/governance/evidence`                               | `governance:read` or `mail_security.governance:read`   | `companyListGovernanceEvidence` |
-| `client.governance.compliancePacks()`                | `GET /company/governance/compliance-packs`                       | `governance:read` or `mail_security.governance:read`   | `companyListCompliancePacks`    |
-| `client.governance.controlEvidence(controlId)`       | `GET /company/governance/compliance-controls/{control}/evidence` | `governance:read` or `mail_security.governance:read`   | `companyGetControlEvidence`     |
-| `client.governance.siemConnectors.health()`          | `GET /company/governance/siem-connectors/health`                 | `governance:read` or `mail_security.governance:read`   | `companySiemHealth`             |
-| `client.governance.siemConnectors.test(connectorId)` | `POST /company/governance/siem-connectors/{connector}/test`      | `governance:write` or `mail_security.governance:write` | `companyTestSiemConnector`      |
-| `client.governance.evidenceExports.list()`           | `GET /company/governance/evidence-exports`                       | `governance:read` or `mail_security.governance:read`   | `companyListEvidenceExports`    |
-| `client.governance.evidenceExports.create(body?)`    | `POST /company/governance/evidence-exports`                      | `governance:write` or `mail_security.governance:write` | `companyCreateEvidenceExport`   |
+| Method                                                                    | HTTP                                                                               | Scope                                                  | Operation                       |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------- |
+| `client.oauth.issueToken()`                                               | `POST /company/oauth/token`                                                        | none (OAuth credentials)                               | `companyIssueToken`             |
+| `client.users.list(query?)`                                               | `GET /company/users`                                                               | `users:read`                                           | `companyListUsers`              |
+| `client.users.create(body)`                                               | `POST /company/users`                                                              | `users:write`                                          | `companyCreateUser`             |
+| `client.users.bulkCreate(body)`                                           | `POST /company/users/bulk`                                                         | `users:write`                                          | `companyBulkCreateUsers`        |
+| `client.users.get(userId, query?)`                                        | `GET /company/users/{user}`                                                        | `users:read`                                           | `companyGetUser`                |
+| `client.users.update(userId, body)`                                       | `PUT /company/users/{user}`                                                        | `users:write`                                          | `companyUpdateUser`             |
+| `client.users.delete(userId)`                                             | `DELETE /company/users/{user}`                                                     | `users:delete`                                         | `companyRemoveUser`             |
+| `client.users.training(userId)`                                           | `GET /company/users/{user}/training`                                               | `training:read` or `users:read`                        | `companyGetUserTraining`        |
+| `client.reports.training(query?)`                                         | `GET /company/reports/training`                                                    | `reports:read` or `training:read`                      | `companyTrainingReport`         |
+| `client.users.phishing(userId)`                                           | `GET /company/users/{user}/phishing`                                               | `phishing:read` or `users:read`                        | `companyGetUserPhishing`        |
+| `client.reports.phishing(query?)`                                         | `GET /company/reports/phishing`                                                    | `phishing:read` or `reports:read`                      | `companyPhishingReport`         |
+| `client.reports.sms(query?)`                                              | `GET /company/reports/phishing-sms`                                                | `phishing:read` or `reports:read`                      | `companySmsReport`              |
+| `client.reports.voice(query?)`                                            | `GET /company/reports/phishing-voice`                                              | `phishing:read` or `reports:read`                      | `companyVoiceReport`            |
+| `client.reports.riskScores()`                                             | `GET /company/reports/risk-scores`                                                 | `phishing:read` or `reports:read`                      | `companyRiskScores`             |
+| `client.reports.governance(query?)`                                       | `GET /company/reports/governance`                                                  | `mail_security.governance:read` or `reports:read`      | `companyGovernanceReport`       |
+| `client.governance.evidence(query?)`                                      | `GET /company/governance/evidence`                                                 | `governance:read` or `mail_security.governance:read`   | `companyListGovernanceEvidence` |
+| `client.governance.compliancePacks()`                                     | `GET /company/governance/compliance-packs`                                         | `governance:read` or `mail_security.governance:read`   | `companyListCompliancePacks`    |
+| `client.governance.controlEvidence(controlId)`                            | `GET /company/governance/compliance-controls/{control}/evidence`                   | `governance:read` or `mail_security.governance:read`   | `companyGetControlEvidence`     |
+| `client.governance.siemConnectors.list()`                                 | `GET /company/governance/siem-connectors`                                          | `governance.siem:write` or `governance:read`           | `companyListSiemConnectors`     |
+| `client.governance.siemConnectors.create(body)`                           | `POST /company/governance/siem-connectors`                                         | `governance.siem:write`                                | `companyCreateSiemConnector`    |
+| `client.governance.siemConnectors.get(connectorId)`                       | `GET /company/governance/siem-connectors/{connector}`                              | `governance.siem:write` or `governance:read`           | `companyGetSiemConnector`       |
+| `client.governance.siemConnectors.update(connectorId, body)`              | `PATCH /company/governance/siem-connectors/{connector}`                            | `governance.siem:write`                                | `companyUpdateSiemConnector`    |
+| `client.governance.siemConnectors.delete(connectorId)`                    | `DELETE /company/governance/siem-connectors/{connector}`                           | `governance.siem:write`                                | `companyDeleteSiemConnector`    |
+| `client.governance.siemConnectors.pause(connectorId)`                     | `POST /company/governance/siem-connectors/{connector}/pause`                       | `governance.siem:write`                                | `companyPauseSiemConnector`     |
+| `client.governance.siemConnectors.resume(connectorId)`                    | `POST /company/governance/siem-connectors/{connector}/resume`                      | `governance.siem:write`                                | `companyResumeSiemConnector`    |
+| `client.governance.siemConnectors.test(connectorId)`                      | `POST /company/governance/siem-connectors/{connector}/test`                        | `governance.siem:write` or `governance:write`          | `companyTestSiemConnector`      |
+| `client.governance.siemConnectors.health()`                               | `GET /company/governance/siem-connectors/health`                                   | `governance:read` or `mail_security.governance:read`   | `companySiemHealth`             |
+| `client.governance.siemConnectors.deliveries(connectorId, query?)`        | `GET /company/governance/siem-connectors/{connector}/deliveries`                   | `governance.siem:write` or `governance:read`           | `companyListSiemDeliveries`     |
+| `client.governance.siemConnectors.retryDelivery(connectorId, deliveryId)` | `POST /company/governance/siem-connectors/{connector}/deliveries/{delivery}/retry` | `governance.siem:write`                                | `companyRetrySiemDelivery`      |
+| `client.governance.siemConnectors.retryDeliveries(connectorId)`           | `POST /company/governance/siem-connectors/{connector}/deliveries/retry`            | `governance.siem:write`                                | `companyRetrySiemDeliveries`    |
+| `client.governance.evidenceExports.list()`                                | `GET /company/governance/evidence-exports`                                         | `governance:read` or `mail_security.governance:read`   | `companyListEvidenceExports`    |
+| `client.governance.evidenceExports.create(body?)`                         | `POST /company/governance/evidence-exports`                                        | `governance:write` or `mail_security.governance:write` | `companyCreateEvidenceExport`   |
+| `client.governance.evidenceExports.download(exportId)`                    | `GET /company/governance/evidence-exports/{export}/download`                       | `governance:read` or `mail_security.governance:read`   | `companyDownloadEvidenceExport` |
 
 ## API description and updates
 

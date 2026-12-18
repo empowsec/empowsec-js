@@ -17,6 +17,7 @@ export type {
   CompanyGovernance,
   CompanySiemConnectors,
   CompanyEvidenceExports,
+  EvidenceExportDownload,
 } from './company.js';
 export type { ClientOptions } from './config.js';
 export { DEFAULT_BASE_URL } from './config.js';
@@ -32,10 +33,14 @@ export {
   PermissionDeniedError,
   NotFoundError,
   ConflictError,
+  GoneError,
   UnprocessableEntityError,
   RateLimitError,
   InternalServerError,
+  ErrorCode,
+  SiemTestErrorCode,
 } from './errors.js';
+export { sha256Hex } from './checksum.js';
 export type { RateLimitInfo } from './errors.js';
 export { paginate } from './pagination.js';
 export type {

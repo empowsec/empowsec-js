@@ -76,10 +76,23 @@ const companyCalls: Record<string, CompanyCall> = {
   companyListGovernanceEvidence: (c, a) => c.governance.evidence(a.q),
   companyListCompliancePacks: (c) => c.governance.compliancePacks(),
   companyGetControlEvidence: (c, a) => c.governance.controlEvidence(a.p.control),
-  companySiemHealth: (c) => c.governance.siemConnectors.health(),
+  companyListSiemConnectors: (c) => c.governance.siemConnectors.list(),
+  companyCreateSiemConnector: (c, a) => c.governance.siemConnectors.create(a.b),
+  companyGetSiemConnector: (c, a) => c.governance.siemConnectors.get(a.p.connector),
+  companyUpdateSiemConnector: (c, a) => c.governance.siemConnectors.update(a.p.connector, a.b),
+  companyDeleteSiemConnector: (c, a) => c.governance.siemConnectors.delete(a.p.connector),
+  companyPauseSiemConnector: (c, a) => c.governance.siemConnectors.pause(a.p.connector),
+  companyResumeSiemConnector: (c, a) => c.governance.siemConnectors.resume(a.p.connector),
   companyTestSiemConnector: (c, a) => c.governance.siemConnectors.test(a.p.connector),
+  companySiemHealth: (c) => c.governance.siemConnectors.health(),
+  companyListSiemDeliveries: (c, a) => c.governance.siemConnectors.deliveries(a.p.connector, a.q),
+  companyRetrySiemDelivery: (c, a) => c.governance.siemConnectors.retryDelivery(a.p.connector, a.p.delivery),
+  companyRetrySiemDeliveries: (c, a) => c.governance.siemConnectors.retryDeliveries(a.p.connector),
   companyListEvidenceExports: (c) => c.governance.evidenceExports.list(),
   companyCreateEvidenceExport: (c, a) => c.governance.evidenceExports.create(a.b),
+  // The download returns the file as bytes; parsed here so it can be compared with the spec example.
+  companyDownloadEvidenceExport: async (c, a) =>
+    JSON.parse(new TextDecoder().decode((await c.governance.evidenceExports.download(a.p.export)).content)),
 };
 
 type Clients = { partner: PartnerClient; company: CompanyClient };

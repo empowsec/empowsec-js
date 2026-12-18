@@ -23,6 +23,14 @@ export interface CallArgs {
   options?: RequestOptions | undefined;
 }
 
+/** A successful response read as bytes (see `Transport.callRaw`). */
+export interface RawResponse {
+  /** The response body exactly as received (after any transfer decoding by `fetch`). */
+  bytes: Uint8Array;
+  /** Response headers. */
+  headers: Headers;
+}
+
 /** Options of an explicit token request. */
 export interface TokenRequestOptions extends RequestOptions {
   /** Scopes to request (default: the client's `scopes` option, else all scopes of the OAuth client). */
@@ -44,6 +52,12 @@ const tokenOperation: Record<ApiKind, 'partnerIssueToken' | 'companyIssueToken'>
   partner: 'partnerIssueToken',
   company: 'companyIssueToken',
 };
+
+/** A successful attempt. */
+interface SuccessOutcome {
+  body: unknown;
+  headers: Headers;
+}
 
 /** A failed attempt that may be retried. */
 class RetryableFailure {
@@ -121,6 +135,10 @@ function fillPath(template: string, values: Record<string, string | number> | un
   });
 }
 
+async function readBytes(response: Response): Promise<Uint8Array> {
+  return new Uint8Array(await response.arrayBuffer());
+}
+
 async function readBody(response: Response): Promise<unknown> {
   const text = await response.text();
   if (text === '') return undefined;
@@ -155,14 +173,37 @@ export class Transport {
 
   /** Calls one operation of the spec and returns its parsed JSON response. */
   async call<K extends OperationId>(id: K, args: CallArgs = {}): Promise<OperationResponse<K>> {
+    const { info, path, url } = this.target(id, args);
+    const result = await this.execute(info, path, url, args.body, args.options ?? {}, info.authenticated);
+    return result.body as OperationResponse<K>;
+  }
+
+  /**
+   * Calls one operation and returns the success body as bytes, unparsed, with the response headers
+   * (file downloads). Error responses are handled like those of `call`.
+   */
+  async callRaw(id: OperationId, args: CallArgs = {}): Promise<RawResponse> {
+    const { info, path, url } = this.target(id, args);
+    const result = await this.execute(
+      info,
+      path,
+      url,
+      args.body,
+      args.options ?? {},
+      info.authenticated,
+      false,
+      true,
+    );
+    return { bytes: result.body as Uint8Array, headers: result.headers };
+  }
+
+  private target(id: OperationId, args: CallArgs): { info: OperationInfo; path: string; url: string } {
     const info: OperationInfo = operationInfo[id];
     if (info.api !== this.api) {
       throw new EmpowSecConfigError(`${id} belongs to the ${info.api} API.`);
     }
     const path = fillPath(info.path, args.path);
-    const url = `${this.config.baseUrl}${path}${serializeQuery(args.query)}`;
-    const result = await this.execute(info, path, url, args.body, args.options ?? {}, info.authenticated);
-    return result as OperationResponse<K>;
+    return { info, path, url: `${this.config.baseUrl}${path}${serializeQuery(args.query)}` };
   }
 
   /**
@@ -185,7 +226,7 @@ export class Transport {
 
     const info = operationInfo[tokenOperation[this.api]];
     const url = `${this.config.baseUrl}${info.path}`;
-    const response = (await this.execute(info, info.path, url, body, options, false, true)) as
+    const response = (await this.execute(info, info.path, url, body, options, false, true)).body as
       PartnerTokenResponse | CompanyTokenResponse;
     if (typeof response?.access_token !== 'string' || response.access_token === '') {
       throw new EmpowSecError('The token endpoint returned no access token.');
@@ -258,7 +299,8 @@ export class Transport {
     options: RequestOptions,
     authenticated: boolean,
     isTokenRequest = false,
-  ): Promise<unknown> {
+    raw = false,
+  ): Promise<SuccessOutcome> {
     const maxRetries = options.maxRetries ?? this.config.maxRetries;
     const timeoutMs = options.timeoutMs ?? this.config.timeoutMs;
     const signal = options.signal;
@@ -271,10 +313,10 @@ export class Transport {
     for (let attempt = 0; ; attempt++) {
       if (signal?.aborted) throw abortReason(signal);
       const headers = { ...baseHeaders, ...(await this.authHeaders(authenticated, signal)) };
-      const outcome = await this.attempt(info, path, url, headers, payload, timeoutMs, signal, attempt);
+      const outcome = await this.attempt(info, path, url, headers, payload, timeoutMs, signal, attempt, raw);
 
       if (!(outcome instanceof RetryableFailure) && !(outcome instanceof EmpowSecApiError)) {
-        return outcome.body;
+        return outcome;
       }
 
       // An expired or revoked OAuth access token: get a new one and repeat the request once.
@@ -310,7 +352,7 @@ export class Transport {
     }
   }
 
-  /** One attempt: the parsed success body, an API error, or a retryable failure. */
+  /** One attempt: the success body (parsed, or bytes when `raw`), an API error, or a retryable failure. */
   private async attempt(
     info: OperationInfo,
     path: string,
@@ -320,7 +362,8 @@ export class Transport {
     timeoutMs: number,
     signal: AbortSignal | undefined,
     attempt: number,
-  ): Promise<{ body: unknown } | EmpowSecApiError | RetryableFailure> {
+    raw: boolean,
+  ): Promise<SuccessOutcome | EmpowSecApiError | RetryableFailure> {
     const controller = new AbortController();
     let timedOut = false;
     if (signal?.aborted) throw abortReason(signal);
@@ -351,7 +394,7 @@ export class Transport {
         };
         if (payload !== undefined) init.body = payload;
         response = await this.config.fetch(url, init);
-        parsed = await readBody(response);
+        parsed = raw && response.ok ? await readBytes(response) : await readBody(response);
       } catch (cause) {
         if (signal?.aborted) throw abortReason(signal);
         if (timedOut) {
@@ -373,7 +416,7 @@ export class Transport {
           `${info.method} ${path} answered with a redirect (HTTP ${response.status}); check baseUrl.`,
         );
       }
-      if (response.ok) return { body: parsed };
+      if (response.ok) return { body: parsed, headers: response.headers };
       const error = createApiError({
         status: response.status,
         body: parsed,

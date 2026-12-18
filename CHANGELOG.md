@@ -14,8 +14,15 @@ All notable changes to this package are documented here. The format follows
   training, phishing, SMS and voice reports, dead-account lifecycles, OAuth token endpoint.
 - `CompanyClient` for the Company API: users (incl. bulk create, training and phishing per user), training,
   phishing, SMS, voice, risk-score and governance reports, governance evidence, compliance packs, control
-  evidence, SIEM connector health and test, evidence exports, OAuth token endpoint.
-- All 51 operations of the EmpowSec OpenAPI description 1.0.0, with request and response types generated from it.
+  evidence, SIEM connectors (list, create, get, update, delete, pause, resume, test, health, deliveries, retry one
+  or all failed deliveries), evidence exports (list, create, download), OAuth token endpoint.
+- `governance.evidenceExports.download(id)` returns the file exactly as sent with its file name and
+  `X-EmpowSec-Checksum-SHA256`; `verify()` checks the SHA-256 (Web Crypto, with a built-in fallback for
+  Node.js 18; no `node:crypto`). `sha256Hex()` is exported.
+- All 62 operations of the EmpowSec OpenAPI description 1.4.0, with request and response types generated from it.
+- `ErrorCode` constants for the documented API error codes (including `ALREADY_MEMBER`, `EMAIL_ALREADY_EXISTS`,
+  `SIEM_CONNECTOR_LIMIT_REACHED`, `EXPORT_NOT_READY`, `EXPORT_EXPIRED`, `EXPORT_FILE_UNAVAILABLE`) and
+  `SiemTestErrorCode` (`NOT_SENT`, `NO_RESPONSE`, `HTTP_ERROR`); `GoneError` for 410 answers.
 - API key (Bearer or `X-API-Key`) and OAuth2 client credentials authentication with automatic token renewal.
 - Environment variable fallbacks `EMPOWSEC_API_KEY`, `EMPOWSEC_CLIENT_ID`, `EMPOWSEC_CLIENT_SECRET`,
   `EMPOWSEC_BASE_URL`.
