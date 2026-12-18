@@ -1,6 +1,6 @@
 {
   "name": "@empowsec/api",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "TypeScript client for the EmpowSec Partner API and Company API (security awareness training, phishing simulation and mail security reporting).",
   "keywords": [
     "empowsec",

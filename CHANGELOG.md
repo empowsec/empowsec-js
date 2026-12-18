@@ -6,6 +6,13 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-18
+
+### Changed
+
+- Releases are now published from GitHub Actions through npm trusted publishing (no stored npm token),
+  still with a provenance statement. No changes to the library.
+
 ## [0.1.0] - 2026-12-18
 
 ### Added
@@ -31,4 +38,5 @@ All notable changes to this package are documented here. The format follows
 - ES module and CommonJS builds with type declarations; no runtime dependencies.
 - Examples: list companies, sync seats, export reports to CSV.
 
+[0.1.1]: https://github.com/empowsec/empowsec-js/releases/tag/v0.1.1
 [0.1.0]: https://github.com/empowsec/empowsec-js/releases/tag/v0.1.0
