@@ -364,7 +364,7 @@ export class CompanyGovernance {
 }
 
 /**
- * Client of the EmpowSec Company API, `https://app.empowsec.com/api/v1/company`.
+ * Client of the empowsec Company API, `https://app.empowsec.com/api/v1/company`.
  *
  * ```ts
  * const client = new CompanyClient({

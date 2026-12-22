@@ -9,7 +9,7 @@ Include what you found, where (file, function, version), how to reproduce it and
 with it. We confirm receipt within three business days and keep you informed until the issue is resolved.
 
 This covers the code of this repository (the `@empowsec/api` package, its examples and build scripts). For
-issues in the EmpowSec service itself, use the same address.
+issues in the empowsec service itself, use the same address.
 
 ## How the client handles credentials
 

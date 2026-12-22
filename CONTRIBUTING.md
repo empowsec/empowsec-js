@@ -1,10 +1,10 @@
 # Contributing
 
-Thank you for helping to improve the EmpowSec JavaScript client. Bug reports, fixes, examples and
+Thank you for helping to improve the empowsec JavaScript client. Bug reports, fixes, examples and
 documentation improvements are welcome.
 
 - **Security problems:** do not open an issue; follow [SECURITY.md](SECURITY.md).
-- **Questions about your EmpowSec account or data:** contact support@empowsec.com.
+- **Questions about your empowsec account or data:** contact support@empowsec.com.
 - Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Development setup
@@ -26,7 +26,7 @@ npm run check
 | `npm run build`        | Builds `dist/esm` and `dist/cjs` with type declarations (TypeScript only, no bundler).                                                  |
 | `npm run test:runtime` | Smoke tests of the built package with Node's own test runner (no dependencies), run on Node 18, 20 and 22 in CI.                        |
 
-Tests never contact the EmpowSec service. Do not add tests that need real credentials.
+Tests never contact the empowsec service. Do not add tests that need real credentials.
 
 ## The API description
 

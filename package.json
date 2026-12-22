@@ -1,7 +1,7 @@
 {
   "name": "@empowsec/api",
-  "version": "0.1.1",
-  "description": "TypeScript client for the EmpowSec Partner API and Company API (security awareness training, phishing simulation and mail security reporting).",
+  "version": "0.1.2",
+  "description": "TypeScript client for the empowsec Partner API and Company API (security awareness training, phishing simulation and mail security reporting).",
   "keywords": [
     "empowsec",
     "security-awareness",
@@ -11,7 +11,7 @@
     "typescript"
   ],
   "license": "MIT",
-  "author": "EmpowSec Corporation <support@empowsec.com> (https://empowsec.com)",
+  "author": "empowsec Corporation <support@empowsec.com> (https://empowsec.com)",
   "homepage": "https://github.com/empowsec/empowsec-js#readme",
   "repository": {
     "type": "git",

@@ -1,4 +1,4 @@
-// Exports EmpowSec report data to CSV.
+// Exports empowsec report data to CSV.
 //
 //   Company API (EMPOWSEC_API_KEY=csk_... or a company OAuth client):
 //     node examples/export-report-csv.mjs company-training --from 2026-09-01 --to 2026-11-30 --out training.csv
@@ -105,7 +105,7 @@ try {
   }
 } catch (error) {
   if (error instanceof EmpowSecApiError) {
-    console.error(`EmpowSec API error ${error.status} ${error.code}: ${error.apiMessage}`);
+    console.error(`empowsec API error ${error.status} ${error.code}: ${error.apiMessage}`);
   } else {
     console.error(error instanceof Error ? error.message : error);
   }

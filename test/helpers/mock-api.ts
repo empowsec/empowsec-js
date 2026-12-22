@@ -26,7 +26,7 @@ function abortError(signal: AbortSignal): Error {
 }
 
 /**
- * An offline stand-in for the EmpowSec API: a `fetch` that routes requests by the spec's paths and
+ * An offline stand-in for the empowsec API: a `fetch` that routes requests by the spec's paths and
  * answers with the spec's success examples, unless a queued handler answers first.
  */
 export class MockApi {

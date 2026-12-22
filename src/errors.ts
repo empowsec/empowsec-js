@@ -51,7 +51,7 @@ export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
  * passed. These are part of the 200 response, not thrown errors.
  */
 export const SiemTestErrorCode = {
-  /** EmpowSec refused to send (address missing, not public HTTPS, private, or type not delivered). */
+  /** empowsec refused to send (address missing, not public HTTPS, private, or type not delivered). */
   NotSent: 'NOT_SENT',
   /** The endpoint could not be reached. */
   NoResponse: 'NO_RESPONSE',

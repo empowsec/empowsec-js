@@ -283,7 +283,7 @@ export class PartnerDeadAccounts {
 }
 
 /**
- * Client of the EmpowSec Partner (Reseller) API, `https://app.empowsec.com/api/v1/reseller`.
+ * Client of the empowsec Partner (Reseller) API, `https://app.empowsec.com/api/v1/reseller`.
  *
  * ```ts
  * const client = new PartnerClient({ apiKey: process.env.EMPOWSEC_API_KEY });

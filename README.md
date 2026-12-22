@@ -1,6 +1,6 @@
 # empowsec-js
 
-TypeScript and JavaScript client for the [EmpowSec](https://empowsec.com) **Partner API** and **Company API**:
+TypeScript and JavaScript client for the [empowsec](https://empowsec.com) **Partner API** and **Company API**:
 security awareness training, phishing simulations (e-mail, SMS, voice), human risk scores and mail-security
 governance evidence.
 
@@ -17,7 +17,7 @@ governance evidence.
 
 - **Partners (MSPs, resellers)** who manage client companies: onboarding, seat allocation, user management,
   usage and campaign reports across companies (`PartnerClient`).
-- **Organizations** using EmpowSec: HR and identity integrations, training and phishing reporting, compliance
+- **Organizations** using empowsec: HR and identity integrations, training and phishing reporting, compliance
   evidence for audits and cyber insurance (`CompanyClient`).
 
 > **Server-side only.** API keys and OAuth client secrets give access to your organization's data. Use this
@@ -460,5 +460,5 @@ offline against a mock built from the examples in the OpenAPI description. See [
 
 ## License
 
-[MIT](LICENSE), Copyright (c) 2026 EmpowSec Corporation. Use of the EmpowSec API is governed by the
-[EmpowSec Terms of Service](https://www.empowsec.com/en/terms).
+[MIT](LICENSE), Copyright (c) 2026 empowsec Corporation. Use of the empowsec API is governed by the
+[empowsec Terms of Service](https://www.empowsec.com/en/terms).

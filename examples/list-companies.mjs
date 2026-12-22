@@ -30,7 +30,7 @@ try {
   console.log(`${rows.length} companies`);
 } catch (error) {
   if (error instanceof EmpowSecApiError) {
-    console.error(`EmpowSec API error ${error.status} ${error.code}: ${error.apiMessage}`);
+    console.error(`empowsec API error ${error.status} ${error.code}: ${error.apiMessage}`);
   } else {
     console.error(error instanceof Error ? error.message : error);
   }

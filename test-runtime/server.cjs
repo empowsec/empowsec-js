@@ -1,5 +1,5 @@
 'use strict';
-// A tiny local stand-in for the EmpowSec API, used by the runtime smoke tests (no dependencies).
+// A tiny local stand-in for the empowsec API, used by the runtime smoke tests (no dependencies).
 const http = require('node:http');
 const { Buffer } = require('node:buffer');
 const { createHash } = require('node:crypto');
